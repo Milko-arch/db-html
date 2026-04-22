@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Calificaciones - Mi Base de Datos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-100 min-h-screen p-4 md:p-8 font-sans text-slate-800">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- Encabezado -->
+        <div class="bg-emerald-600 p-6 text-white text-center">
+            <h1 class="text-3xl font-bold"><i class="fas fa-database mr-3"></i>Mi Sistema Escolar</h1>
+            <p class="text-emerald-100 mt-2">Conectado a misnotasescolares-91844</p>
+            <div id="auth-status" class="mt-2 text-xs opacity-75 italic">Estableciendo conexión segura...</div>
+        </div>
+
+        <div class="p-6 md:p-8">
+            <!-- Sistema de notificaciones -->
+            <div id="notification" class="hidden mb-6 p-4 rounded-lg text-sm font-medium transition-all duration-300 flex items-center shadow-sm">
+                <i id="notif-icon" class="fas mr-2 text-lg"></i>
+                <span id="notif-text"></span>
+            </div>
+
+            <!-- Formulario de ingreso de datos -->
+            <form id="formularioNotas" class="space-y-6 mb-10 bg-slate-50 p-6 rounded-xl border border-slate-200">
+                <h2 class="text-xl font-semibold text-slate-700 mb-4 border-b pb-2">Nuevo Registro</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="nombre" class="block text-sm font-medium text-slate-700 mb-1">Nombre Completo</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-user text-slate-400"></i>
+                            </div>
+                            <input type="text" id="nombre" required placeholder="Ej. Juan Pérez" 
+                                class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="calificacion" class="block text-sm font-medium text-slate-700 mb-1">Calificación</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-star text-slate-400"></i>
+                            </div>
+                            <input type="number" id="calificacion" required step="0.1" min="0" max="100" placeholder="Ej. 9.5" 
+                                class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-all">
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" id="btnGuardar" disabled class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 text-white font-bold py-3 px-4 rounded-lg transition-colors shadow-md flex justify-center items-center">
+                    <i class="fas fa-save mr-2"></i> Guardar en mi Firebase
+                </button>
+            </form>
+
+            <!-- Tabla de datos -->
+            <div>
+                <h2 class="text-xl font-semibold text-slate-700 mb-4 border-b pb-2">Registros en Tiempo Real</h2>
+                <div class="overflow-x-auto bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Estudiante</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Calificación</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Estado</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaDatos" class="bg-white divide-y divide-slate-200">
+                            <tr>
+                                <td colspan="4" class="px-6 py-8 text-center text-sm text-slate-500">
+                                    <i class="fas fa-sync fa-spin text-3xl mb-2 text-slate-300 block"></i>
+                                    Sincronizando con tu base de datos...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK Modular -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // CONFIGURACIÓN DE TU PROYECTO (Credenciales del archivo proporcionado)
+        const firebaseConfig = {
+          apiKey: "AIzaSyATYzJrUE-R2IzYhrRQeXrBjXyQlAQsoXM",
+          authDomain: "misnotasescolares-91844.firebaseapp.com",
+          projectId: "misnotasescolares-91844",
+          storageBucket: "misnotasescolares-91844.firebasestorage.app",
+          messagingSenderId: "1025268655703",
+          appId: "1:1025268655703:web:349e1d3510a28218502512",
+          measurementId: "G-MXMK0PEBTM"
+        };
+
+        // Inicializar Firebase
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Elementos del DOM
+        const formulario = document.getElementById('formularioNotas');
+        const tablaDatos = document.getElementById('tablaDatos');
+        const btnGuardar = document.getElementById('btnGuardar');
+        const authStatus = document.getElementById('auth-status');
+
+        let usuarioActual = null;
+
+        // 1. Iniciar sesión anónima automáticamente
+        const login = async () => {
+            try {
+                await signInAnonymously(auth);
+            } catch (error) {
+                console.error("Error al conectar:", error);
+                mostrarMensaje("Error: Revisa si habilitaste el acceso anónimo en Firebase", true);
+            }
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                usuarioActual = user;
+                authStatus.textContent = `Conectado a Firebase (ID: ${user.uid})`;
+                btnGuardar.disabled = false;
+                suscribirseADatos();
+            } else {
+                authStatus.textContent = "Desconectado";
+                btnGuardar.disabled = true;
+            }
+        });
+
+        // 2. Suscribirse a la colección 'calificaciones'
+        function suscribirseADatos() {
+            const colRef = collection(db, 'calificaciones');
+            
+            onSnapshot(colRef, (snapshot) => {
+                actualizarInterfaz(snapshot);
+            }, (error) => {
+                console.error("Error de permisos:", error);
+                if (error.code === 'permission-denied') {
+                    mostrarMensaje("Error: Debes poner la base de datos en 'Modo Prueba' o ajustar reglas", true);
+                }
+            });
+        }
+
+        function actualizarInterfaz(snapshot) {
+            if (snapshot.empty) {
+                tablaDatos.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="px-6 py-8 text-center text-sm text-slate-500">
+                            <i class="fas fa-folder-open text-3xl mb-2 text-slate-300 block"></i>
+                            Tu base de datos está vacía.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tablaDatos.innerHTML = '';
+            
+            // Convertimos a array para ordenar por fecha de creación (localmente para evitar índices complejos)
+            const registros = [];
+            snapshot.forEach(d => registros.push({id: d.id, ...d.data()}));
+            registros.sort((a, b) => new Date(b.creadoEn) - new Date(a.creadoEn));
+
+            registros.forEach((data) => {
+                const aprobado = data.calificacion >= 60;
+                const fila = document.createElement('tr');
+                fila.className = 'hover:bg-slate-50 transition-colors';
+                fila.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-900 font-semibold">${data.nombre}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700">${Number(data.calificacion).toFixed(1)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${aprobado ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                            ${aprobado ? 'Aprobado' : 'Reprobado'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        <button onclick="window.borrarRegistro('${data.id}')" class="text-red-400 hover:text-red-600 p-2">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </td>
+                `;
+                tablaDatos.appendChild(fila);
+            });
+        }
+
+        // 3. Guardar nuevo registro
+        formulario.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!usuarioActual) return;
+
+            const nombre = document.getElementById('nombre').value.trim();
+            const calificacion = parseFloat(document.getElementById('calificacion').value);
+
+            btnGuardar.disabled = true;
+            btnGuardar.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Procesando...';
+
+            try {
+                await addDoc(collection(db, 'calificaciones'), {
+                    nombre: nombre,
+                    calificacion: calificacion,
+                    creadoEn: new Date().toISOString(),
+                    uid: usuarioActual.uid
+                });
+
+                mostrarMensaje("¡Guardado correctamente en tu nube!");
+                formulario.reset();
+                document.getElementById('nombre').focus();
+            } catch (error) {
+                console.error("Error:", error);
+                mostrarMensaje("Error al guardar en la nube", true);
+            } finally {
+                btnGuardar.disabled = false;
+                btnGuardar.innerHTML = '<i class="fas fa-save mr-2"></i> Guardar en mi Firebase';
+            }
+        });
+
+        // 4. Función global para borrar
+        window.borrarRegistro = async (id) => {
+            if (!confirm('¿Eliminar este registro de la base de datos?')) return;
+            try {
+                await deleteDoc(doc(db, 'calificaciones', id));
+                mostrarMensaje("Registro eliminado");
+            } catch (error) {
+                mostrarMensaje("Error al eliminar", true);
+            }
+        };
+
+        function mostrarMensaje(mensaje, esError = false) {
+            const notification = document.getElementById('notification');
+            const notifText = document.getElementById('notif-text');
+            const notifIcon = document.getElementById('notif-icon');
+            
+            notifText.textContent = mensaje;
+            notification.className = esError 
+                ? 'mb-6 p-4 rounded-lg text-sm font-medium flex items-center shadow-sm bg-red-100 text-red-800 border-l-4 border-red-500'
+                : 'mb-6 p-4 rounded-lg text-sm font-medium flex items-center shadow-sm bg-green-100 text-green-800 border-l-4 border-green-500';
+            
+            notifIcon.className = esError ? 'fas fa-exclamation-triangle mr-2' : 'fas fa-check-circle mr-2';
+            notification.classList.remove('hidden');
+            setTimeout(() => notification.classList.add('hidden'), 3500);
+        }
+
+        login();
+    </script>
+</body>
+</html>
